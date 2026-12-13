@@ -1,0 +1,102 @@
+# Tests fonctionnels Baygon — Entraînement Labo Noté N°2 (THERMAL LAB)
+# Fichier : 3-erreurs-typiques
+version: 1
+name: "Niveau 3 : erreurs typiques — chaque test vise une erreur classique, nommée dans son titre"
+points: 4
+executable: ../app
+filters:
+  trim: true
+tests:
+
+- name: CDC-1 Ligne de commande, graine et menu
+  points: 0.5
+  tests:
+  - name: "srand appelé dans la boucle de remplissage : la même valeur dans toute la ligne"
+    points: 0.25
+    args: ["7"]
+    stdin: "1\n3\n0\n"
+    exit: 0
+    stdout:
+    - contains: Random grid generated (3 x 4).
+    - regex: '(?m)^L0   \|'
+    - not:
+      - regex: '(?m)^L0   \|\s+(-?\d+)(\s+\1){3} \|'
+  - name: "srand rappelé à chaque remplissage : deux tirages successifs identiques"
+    points: 0.25
+    stdin: "1\n3\n1\n3\n0\n"
+    exit: 0
+    stdout:
+    - regex: (?s)Random grid generated \(3 x 4\)\..*Random grid generated \(3 x 4\)\.
+    - regex: '(?m)^L0   \|'
+    - not:
+      - regex: '(?ms)^(L0   \|[^\n]*)$.*^\1$'
+
+- name: CDC-2 Remplissage et affichage 2D
+  points: 1
+  tests:
+  - name: "grille déclarée dans le while ou somme pas remise à zéro : deux affichages successifs donnent encore 136"
+    points: 0.5
+    stdin: "2\n3\n3\n0\n"
+    exit: 0
+    stdout:
+    - regex: '(?s)TOT  \|   30   44   33   29 \|   136\nCheck: rows 136, columns 136  \[COHERENT\].*TOT  \|   30   44   33   29 \|   136\nCheck: rows 136, columns 136  \[COHERENT\]'
+    - not:
+      - contains: "[INCOHERENT]"
+  - name: "largeur de champ incorrecte : lignes entières avec négatifs et totaux alignés"
+    points: 0.5
+    stdin: "2\n3\n0\n"
+    exit: 0
+    stdout:
+    - regex: '(?m) {5}\|   C0   C1   C2   C3 \| TOTAL$'
+    - regex: '(?m)^L1   \|   -2   34   10   -8 \|    34$'
+    - regex: '(?m)^TOT  \|   30   44   33   29 \|   136$'
+
+- name: CDC-3 Transposition non carrée
+  points: 1
+  tests:
+  - name: "transposée affichée avec NB_COLS colonnes : chaque ligne a exactement 3 valeurs"
+    points: 0.5
+    stdin: "2\n4\n0\n"
+    exit: 0
+    stdout:
+    - regex: '(?m)^     \|   C0   C1   C2$'
+    - regex: '(?m)^-----\+---------------$'
+    - regex: '(?m)^L0   \|   12   -2   20$'
+    - regex: '(?m)^L3   \|   15   -8   22$'
+  - name: "transposée écrite dans la source : l'originale reste intacte après l'option 4"
+    points: 0.5
+    stdin: "2\n4\n3\n5\n0\n"
+    exit: 0
+    stdout:
+    - regex: '(?s)--- TRANSPOSED.*L0   \|   12   -5   28   15 \|    50'
+    - regex: '(?s)--- TRANSPOSED.*L2   \|   20   15   -5   22 \|    52'
+    - regex: '(?s)--- TRANSPOSED.*Maximum       :   34  at \(L1, C1\)'
+
+- name: CDC-4 Passage par adresse, NULL et division sécurisée
+  points: 0.5
+  tests:
+  - name: "minimum/maximum mal initialisés ou division entière sur le ratio : -4.25 attendu (pas -4.00)"
+    points: 0.5
+    stdin: "2\n5\n0\n"
+    exit: 0
+    stdout:
+    - contains: "Minimum       :   -8  at (L1, C3)"
+    - contains: "Ratio max/min : -4.25 (status 1)"
+    - not:
+      - contains: "-4.00"
+
+- name: CDC-5 Extraction 1D, stats math.h et tri sur place
+  points: 1
+  tests:
+  - name: "tri 1D ne modifie pas la grille 2D originale"
+    points: 0.5
+    stdin: "2\n6\n0\n3\n0\n"
+    exit: 0
+    stdout:
+    - regex: '(?s)Sorted :  -5\.00  12\.00  15\.00  28\.00.*L0   \|   12   -5   28   15 \|    50'
+  - name: "fin d'entrée EOF pendant Row index : code 1 + stderr, pas de boucle infinie"
+    points: 0.5
+    stdin: "2\n6\n"
+    exit: 1
+    stderr:
+    - contains: Unexpected end of input.

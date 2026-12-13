@@ -1,0 +1,113 @@
+# Tests fonctionnels Baygon — Entraînement Labo Noté N°2 (THERMAL LAB)
+# Fichier : 1-fonctionnel
+version: 1
+name: "Niveau 1 : fonctionnel — les exemples de l'énoncé, à faire passer en premier"
+points: 10.25
+executable: ../app
+filters:
+  trim: true
+tests:
+
+- name: CDC-1 Ligne de commande, graine et menu
+  points: 0.75
+  tests:
+  - name: menu, grille non chargée, saisie contrôlée, puis Goodbye.
+    points: 0.5
+    stdin: "8\nabc\n3\n5\n0\n"
+    exit: 0
+    stdout:
+    - contains: "=========== THERMAL LAB ==========="
+    - contains: "  2 - Load demonstration grid"
+    - contains: "  4 - Transpose grid"
+    - contains: "Your choice [0..6] : "
+    - contains: Invalid input, try again.
+    - contains: No grid loaded.
+    - contains: Goodbye.
+  - name: "remplissage reproductible : ./app 7 deux fois, la même grille ; ./app et ./app 42, la même ; 7 et 42, deux différentes"
+    points: 0.25
+    executable: /bin/sh
+    args:
+    - -c
+    - "for seed in 7 7 '' 42; do echo \"== seed [$seed]\"; printf '1\\n3\\n0\\n' | ./app $seed; done"
+    exit: 0
+    stdout:
+    - contains: Random grid generated (3 x 4).
+    - contains: "[COHERENT]"
+    - regex: '(?s)== seed \[7\]\n(.*?)\n== seed \[7\]\n\1\n== seed \[\]\n(.*?)\n== seed \[42\]\n\2$'
+    - not:
+      - regex: '(?s)== seed \[7\]\n(.*?)\n== seed \[7\]\n.*== seed \[42\]\n\1$'
+
+- name: CDC-2 Remplissage et affichage 2D
+  points: 3
+  tests:
+  - name: affichage aligné avec en-têtes et totaux marginaux
+    points: 2
+    stdin: "2\n3\n0\n"
+    exit: 0
+    stdout:
+    - contains: Demonstration grid loaded (3 x 4).
+    - contains: "     |   C0   C1   C2   C3 | TOTAL"
+    - contains: "-----+---------------------+------"
+    - contains: "L0   |   12   -5   28   15 |    50"
+    - contains: "L1   |   -2   34   10   -8 |    34"
+    - contains: "L2   |   20   15   -5   22 |    52"
+    - contains: "TOT  |   30   44   33   29 |   136"
+  - name: contrôle de cohérence par deux voies de calcul
+    points: 1
+    stdin: "2\n3\n0\n"
+    exit: 0
+    stdout:
+    - contains: "Check: rows 136, columns 136  [COHERENT]"
+    - not:
+      - contains: "[INCOHERENT]"
+
+- name: CDC-3 Transposition non carrée
+  points: 2
+  tests:
+  - name: transposition non carrée 3 x 4 vers 4 x 3
+    points: 2
+    stdin: "2\n4\n0\n"
+    exit: 0
+    stdout:
+    - contains: "--- ORIGINAL (3 x 4) ---"
+    - contains: "--- TRANSPOSED (4 x 3) ---"
+    - contains: "     |   C0   C1   C2"
+    - contains: "-----+---------------"
+    - contains: "L0   |   12   -2   20"
+    - contains: "L1   |   -5   34   15"
+    - contains: "L2   |   28   10   -5"
+    - contains: "L3   |   15   -8   22"
+
+- name: CDC-4 Passage par adresse, NULL et division sécurisée
+  points: 2
+  tests:
+  - name: minimum et maximum avec positions et ratio max/min
+    points: 2
+    stdin: "2\n5\n0\n"
+    exit: 0
+    stdout:
+    - contains: "Maximum       :   34  at (L1, C1)"
+    - contains: "Minimum       :   -8  at (L1, C3)"
+    - contains: "Ratio max/min : -4.25 (status 1)"
+
+- name: CDC-5 Extraction 1D, stats math.h et tri sur place
+  points: 2.5
+  tests:
+  - name: analyse 1D des lignes 0, 1 et 2 (tri, moyenne, écart-type de population)
+    points: 2.5
+    stdin: "2\n6\n0\n6\n1\n6\n2\n0\n"
+    exit: 0
+    stdout:
+    - contains: "Row index [0..2] : "
+    - contains: "--- ROW 0 ANALYSIS ---"
+    - contains: "Sorted :  -5.00  12.00  15.00  28.00"
+    - contains: "Mean   :  12.50"
+    - contains: "StdDev :  11.76"
+    - contains: "--- ROW 1 ANALYSIS ---"
+    - contains: "Sorted :  -8.00  -2.00  10.00  34.00"
+    - contains: "Mean   :   8.50"
+    - contains: "StdDev :  16.09"
+    - contains: "--- ROW 2 ANALYSIS ---"
+    - contains: "Sorted :  -5.00  15.00  20.00  22.00"
+    - contains: "Mean   :  13.00"
+    - contains: "StdDev :  10.70"
